@@ -1,121 +1,112 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
+import { useEffect, useState } from 'react'
+import Hero from './components/Hero/Hero.jsx'
+import ImagePreview from './components/ImageSection/ImagePreview.jsx'
+import Navbar from './components/Navbar/Navbar.jsx'
+import Prediction from './components/Prediction/Prediction.jsx'
+import UploadImage from './components/UploadImage/UploadImage.jsx'
 import './App.css'
 
+const MAX_FILE_SIZE = 10 * 1024 * 1024
+
 function App() {
-  const [count, setCount] = useState(0)
+  const [file, setFile] = useState(null)
+  const [imageUrl, setImageUrl] = useState('')
+  const [error, setError] = useState('')
+  const [analysisMessage, setAnalysisMessage] = useState('')
+
+  useEffect(() => {
+    if (!file) {
+      setImageUrl('')
+      return undefined
+    }
+
+    const url = URL.createObjectURL(file)
+    setImageUrl(url)
+    return () => URL.revokeObjectURL(url)
+  }, [file])
+
+  const handleFileSelect = (selectedFile) => {
+    setError('')
+    setAnalysisMessage('')
+
+    if (!selectedFile) return
+    if (!selectedFile.type.startsWith('image/')) {
+      setError('File yang dipilih bukan gambar. Gunakan format JPG, PNG, atau WEBP.')
+      return
+    }
+    if (selectedFile.size > MAX_FILE_SIZE) {
+      setError('Ukuran gambar terlalu besar. Maksimal ukuran file adalah 10 MB.')
+      return
+    }
+
+    setFile(selectedFile)
+  }
+
+  const handleRemoveImage = () => {
+    setFile(null)
+    setError('')
+    setAnalysisMessage('')
+  }
+
+  const handleAnalyze = () => {
+    if (!file) return
+    setAnalysisMessage(
+      'Gambar siap diproses. Sambungkan endpoint model prediksi untuk mendapatkan hasil diagnosis.',
+    )
+  }
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+    <div className="app-shell">
+      <Navbar />
+      <main className="dashboard-main section-wrap">
+        <Hero />
 
-      <div className="ticks"></div>
+        <section className="workspace" id="analisis">
+          <div className="section-heading">
+            <div>
+              <span className="eyebrow">MULAI DARI SINI</span>
+              <h2>Analisis kesehatan tanaman</h2>
+              <p>Unggah foto daun padi untuk menyiapkan pemeriksaan.</p>
+            </div>
+            <span className="privacy-note">
+              <svg viewBox="0 0 20 20" aria-hidden="true">
+                <path d="M10 2.5 16 5v4.7c0 3.7-2.5 6.2-6 7.8-3.5-1.6-6-4.1-6-7.8V5l6-2.5Z" />
+                <path d="m7.5 9.8 1.7 1.7 3.5-3.7" />
+              </svg>
+              Foto hanya diproses di sesi ini
+            </span>
+          </div>
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
+          <div className="analysis-grid">
+            <div className="upload-column">
+              {file ? (
+                <ImagePreview
+                  fileName={file.name}
+                  imageUrl={imageUrl}
+                  onRemove={handleRemoveImage}
+                />
+              ) : (
+                <UploadImage
+                  error={error}
+                  onFileSelect={handleFileSelect}
+                />
+              )}
+              {error && file && <p className="form-error" role="alert">{error}</p>}
+              <div className="upload-hint">
+                <span>Format JPG, PNG, WEBP</span>
+                <span>Maks. 10 MB</span>
+              </div>
+            </div>
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+            <Prediction
+              hasImage={Boolean(file)}
+              message={analysisMessage}
+              onAnalyze={handleAnalyze}
+            />
+          </div>
+        </section>
+      </main>
+    </div>
   )
 }
 
