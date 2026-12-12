@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useRef, useState } from 'react'
 import Hero from './components/Hero/Hero.jsx'
 import ImagePreview from './components/ImageSection/ImagePreview.jsx'
 import Navbar from './components/Navbar/Navbar.jsx'
@@ -7,27 +7,23 @@ import UploadImage from './components/UploadImage/UploadImage.jsx'
 import './App.css'
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024
+const PREDICT_ENDPOINT = 'https://padi-api-beta.vercel.app/predict'
 
 function App() {
   const [file, setFile] = useState(null)
   const [imageUrl, setImageUrl] = useState('')
   const [error, setError] = useState('')
-  const [analysisMessage, setAnalysisMessage] = useState('')
-
-  useEffect(() => {
-    if (!file) {
-      setImageUrl('')
-      return undefined
-    }
-
-    const url = URL.createObjectURL(file)
-    setImageUrl(url)
-    return () => URL.revokeObjectURL(url)
-  }, [file])
+  const [prediction, setPrediction] = useState(null)
+  const [hasPrediction, setHasPrediction] = useState(false)
+  const [analysisError, setAnalysisError] = useState(null)
+  const [isAnalyzing, setIsAnalyzing] = useState(false)
+  const requestController = useRef(null)
 
   const handleFileSelect = (selectedFile) => {
     setError('')
-    setAnalysisMessage('')
+    setPrediction(null)
+    setHasPrediction(false)
+    setAnalysisError(null)
 
     if (!selectedFile) return
     if (!selectedFile.type.startsWith('image/')) {
@@ -39,20 +35,77 @@ function App() {
       return
     }
 
+    if (imageUrl) URL.revokeObjectURL(imageUrl)
+    requestController.current?.abort()
+    requestController.current = null
+    setIsAnalyzing(false)
+    setImageUrl(URL.createObjectURL(selectedFile))
     setFile(selectedFile)
   }
 
   const handleRemoveImage = () => {
+    requestController.current?.abort()
+    requestController.current = null
+    setIsAnalyzing(false)
+    if (imageUrl) URL.revokeObjectURL(imageUrl)
+    setImageUrl('')
     setFile(null)
     setError('')
-    setAnalysisMessage('')
+    setPrediction(null)
+    setHasPrediction(false)
+    setAnalysisError(null)
   }
 
-  const handleAnalyze = () => {
+  const handleAnalyze = async () => {
     if (!file) return
-    setAnalysisMessage(
-      'Gambar siap diproses. Sambungkan endpoint model prediksi untuk mendapatkan hasil diagnosis.',
-    )
+    const controller = new AbortController()
+    requestController.current?.abort()
+    requestController.current = controller
+    setIsAnalyzing(true)
+    setPrediction(null)
+    setHasPrediction(false)
+    setAnalysisError(null)
+
+    const formData = new FormData()
+    formData.append('file', file)
+
+    try {
+      const response = await fetch(PREDICT_ENDPOINT, {
+        method: 'POST',
+        body: formData,
+        signal: controller.signal,
+      })
+      const responseText = await response.text()
+      let responseData = null
+
+      if (responseText) {
+        try {
+          responseData = JSON.parse(responseText)
+        } catch {
+          responseData = responseText
+        }
+      }
+
+      if (!response.ok) {
+        setAnalysisError({
+          status: response.status,
+          data: responseData,
+        })
+        return
+      }
+
+      setPrediction(responseData)
+      setHasPrediction(true)
+    } catch (requestError) {
+      if (requestError.name !== 'AbortError') {
+        setAnalysisError({ message: requestError.message })
+      }
+    } finally {
+      if (requestController.current === controller) {
+        requestController.current = null
+        setIsAnalyzing(false)
+      }
+    }
   }
 
   return (
@@ -64,17 +117,10 @@ function App() {
         <section className="workspace" id="analisis">
           <div className="section-heading">
             <div>
-              <span className="eyebrow">MULAI DARI SINI</span>
-              <h2>Analisis kesehatan tanaman</h2>
-              <p>Unggah foto daun padi untuk menyiapkan pemeriksaan.</p>
+              <span className="eyebrow">Pemeriksaan</span>
+              <h2>Kirim foto daun padi</h2>
+              <p>Pilih gambar untuk meminta hasil dari layanan prediksi.</p>
             </div>
-            <span className="privacy-note">
-              <svg viewBox="0 0 20 20" aria-hidden="true">
-                <path d="M10 2.5 16 5v4.7c0 3.7-2.5 6.2-6 7.8-3.5-1.6-6-4.1-6-7.8V5l6-2.5Z" />
-                <path d="m7.5 9.8 1.7 1.7 3.5-3.7" />
-              </svg>
-              Foto hanya diproses di sesi ini
-            </span>
           </div>
 
           <div className="analysis-grid">
@@ -100,7 +146,10 @@ function App() {
 
             <Prediction
               hasImage={Boolean(file)}
-              message={analysisMessage}
+              isAnalyzing={isAnalyzing}
+              result={prediction}
+              hasResult={hasPrediction}
+              error={analysisError}
               onAnalyze={handleAnalyze}
             />
           </div>
