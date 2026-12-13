@@ -13,7 +13,21 @@ function getResultRows(result) {
   return [['', result]]
 }
 
+function getClassPercentages(result) {
+  const percentages = result?.class_percentages
+  if (!percentages || typeof percentages !== 'object' || Array.isArray(percentages)) {
+    return []
+  }
+
+  return Object.entries(percentages)
+}
+
 function Prediction({ hasImage, isAnalyzing, result, hasResult, error, onAnalyze }) {
+  const classification = hasResult ? result?.prediction : null
+  const votingPercentage = hasResult ? result?.voting_percentage : null
+  const classPercentages = hasResult ? getClassPercentages(result) : []
+  const hasVotingPercentage = typeof votingPercentage === 'number' &&
+    Number.isFinite(votingPercentage)
   const status = isAnalyzing
     ? 'Mengirim gambar'
     : error
@@ -40,21 +54,68 @@ function Prediction({ hasImage, isAnalyzing, result, hasResult, error, onAnalyze
       </p>
       <div className="prediction-divider" />
       {hasResult && (
-        <div className="prediction-results">
-          <table>
-            <thead>
-              <tr><th>Key dari API</th><th>Nilai</th></tr>
-            </thead>
-            <tbody>
-              {getResultRows(result).map(([key, value], index) => (
-                <tr key={`${key}-${index}`}>
-                  <th scope="row">{key}</th>
-                  <td><pre>{formatValue(value)}</pre></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <>
+          <section className="classification-summary" aria-label="Ringkasan klasifikasi">
+            <div className="classification-value">
+              <span>Klasifikasi daun</span>
+              <strong>
+                {classification ?? 'Field prediction tidak tersedia'}
+              </strong>
+            </div>
+            {hasVotingPercentage ? (
+              <div className="classification-score">
+                <div className="score-heading">
+                  <span>Persentase voting</span>
+                  <strong>
+                    {`${votingPercentage.toLocaleString('id-ID', { maximumFractionDigits: 2 })}%`}
+                  </strong>
+                </div>
+                <div
+                  className="score-track"
+                  role="img"
+                  aria-label={`Persentase voting: ${votingPercentage}%`}
+                >
+                  <span style={{ width: `${votingPercentage}%` }} />
+                </div>
+                <p>Berdasarkan jumlah suara model OVO, bukan akurasi terukur.</p>
+              </div>
+            ) : (
+              <p className="score-unavailable">
+                Field voting_percentage tidak tersedia pada respons API.
+              </p>
+            )}
+            {classPercentages.length > 0 && (
+              <div className="class-percentages">
+                <strong>Persentase setiap kelas</strong>
+                {classPercentages.map(([classIndex, percentage]) => (
+                  <div className="class-percentage-row" key={classIndex}>
+                    <span>{classIndex}</span>
+                    <span>
+                      {typeof percentage === 'number'
+                        ? `${percentage.toLocaleString('id-ID', { maximumFractionDigits: 2 })}%`
+                        : formatValue(percentage)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+          <div className="prediction-results">
+            <table>
+              <thead>
+                <tr><th>Key dari API</th><th>Nilai</th></tr>
+              </thead>
+              <tbody>
+                {getResultRows(result).map(([key, value], index) => (
+                  <tr key={`${key}-${index}`}>
+                    <th scope="row">{key}</th>
+                    <td><pre>{formatValue(value)}</pre></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
       {error && (
         <div className="prediction-error" role="alert">
