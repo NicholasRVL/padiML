@@ -25,9 +25,14 @@ function getClassPercentages(result) {
 function Prediction({ hasImage, isAnalyzing, result, hasResult, error, onAnalyze }) {
   const classification = hasResult ? result?.prediction : null
   const votingPercentage = hasResult ? result?.voting_percentage : null
+  const votes = hasResult ? result?.votes : null
+  const totalVotes = hasResult ? result?.total_votes : null
   const classPercentages = hasResult ? getClassPercentages(result) : []
   const hasVotingPercentage = typeof votingPercentage === 'number' &&
     Number.isFinite(votingPercentage)
+  const hasVoteCounts = Number.isInteger(votes) &&
+    Number.isInteger(totalVotes) &&
+    totalVotes > 0
   const status = isAnalyzing
     ? 'Mengirim gambar'
     : error
@@ -78,6 +83,11 @@ function Prediction({ hasImage, isAnalyzing, result, hasResult, error, onAnalyze
                   <span style={{ width: `${votingPercentage}%` }} />
                 </div>
                 <p>Berdasarkan jumlah suara model OVO, bukan akurasi terukur.</p>
+                {hasVoteCounts && (
+                  <p className="vote-count">
+                    Suara untuk kelas terpilih: {votes} dari {totalVotes}
+                  </p>
+                )}
               </div>
             ) : (
               <p className="score-unavailable">

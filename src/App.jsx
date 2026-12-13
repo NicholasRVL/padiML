@@ -7,7 +7,7 @@ import UploadImage from './components/UploadImage/UploadImage.jsx'
 import './App.css'
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024
-const ACCEPTED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
+const ACCEPTED_IMAGE_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.webp'])
 const PREDICT_ENDPOINT = 'https://padi-api-beta.vercel.app/predict'
 
 function App() {
@@ -27,8 +27,9 @@ function App() {
     setAnalysisError(null)
 
     if (!selectedFile) return
-    if (!ACCEPTED_IMAGE_TYPES.has(selectedFile.type)) {
-      setError('File yang dipilih bukan gambar. Gunakan format JPG, PNG, atau WEBP.')
+    const extension = selectedFile.name.slice(selectedFile.name.lastIndexOf('.')).toLowerCase()
+    if (!ACCEPTED_IMAGE_EXTENSIONS.has(extension)) {
+      setError('Format file tidak didukung. Gunakan JPG, JPEG, PNG, atau WEBP.')
       return
     }
     if (selectedFile.size > MAX_FILE_SIZE) {

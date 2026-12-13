@@ -769,6 +769,10 @@
   line-height: 1.5;
 }
 
+.classification-score > .vote-count {
+  color: #536458;
+}
+
 .class-percentages {
   display: grid;
   gap: 7px;
